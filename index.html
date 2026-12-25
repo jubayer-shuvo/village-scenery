@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D Village Scenery (WebGL)</title>
+<style>
+  body { margin:0; background:#111; color:#fff; font-family:sans-serif; text-align:center; }
+  canvas { width:100%; max-width:800px; height:auto; }
+  button { font-size:16px; padding:10px 18px; margin:6px; }
+</style>
+</head>
+<body>
+<h2>2D Village Scenery (WebGL)</h2>
+<canvas id="c" width="800" height="600"></canvas>
+<div>
+  <button id="day">Day (d)</button>
+  <button id="night">Night (n)</button>
+  <button id="pause">Pause / Play (Space)</button>
+</div>
+<script>
+const gl = document.getElementById('c').getContext('webgl');
+
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER,
+  'attribute vec2 p; void main(){ gl_Position = vec4(p.x/400.0-1.0, p.y/300.0-1.0, 0.0, 1.0); }'));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER,
+  'precision mediump float; uniform vec3 col; void main(){ gl_FragColor = vec4(col, 1.0); }'));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+const p = gl.getAttribLocation(prog, 'p');
+gl.enableVertexAttribArray(p);
+gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+const col = gl.getUniformLocation(prog, 'col');
+
+let cloudX = 0, boatX = 0, isDay = true, paused = false;
+
+const color = (r, g, b) => gl.uniform3f(col, r, g, b);
+function poly(v) {
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STREAM_DRAW);
+  gl.drawArrays(gl.TRIANGLE_FAN, 0, v.length / 2);
+}
+const rect = (x1, y1, x2, y2) => poly([x1,y1, x2,y1, x2,y2, x1,y2]);
+const tri = (...v) => poly(v);
+function circle(cx, cy, r) {
+  const v = [];
+  for (let i = 0; i < 100; i++) {
+    const a = 2 * Math.PI * i / 100;
+    v.push(cx + r * Math.cos(a), cy + r * Math.sin(a));
+  }
+  poly(v);
+}
+function cloud(x, y) {
+  color(1, 1, 1);
+  circle(x, y, 30);
+  circle(x + 30, y + 12, 36);
+  circle(x + 65, y, 28);
+}
+
+function display() {
+  // sky
+  isDay ? color(0.53, 0.81, 0.98) : color(0.05, 0.05, 0.2);
+  rect(0, 250, 800, 600);
+  // sun or moon
+  isDay ? color(1, 0.85, 0) : color(0.9, 0.9, 0.9);
+  circle(680, 510, 45);
+  cloud(cloudX, 500);
+  cloud(cloudX - 350, 450);
+  // ground
+  color(0.2, 0.65, 0.2);  rect(0, 150, 800, 250);
+  // house
+  color(0.9, 0.7, 0.45);  rect(120, 210, 300, 330);
+  color(0.7, 0.15, 0.1);  tri(100, 330, 320, 330, 210, 420);
+  color(0.4, 0.2, 0.05);  rect(190, 210, 230, 285);
+  isDay ? color(0.3, 0.5, 0.8) : color(1, 0.9, 0.3);
+  rect(140, 260, 175, 295);
+  rect(245, 260, 280, 295);
+  // tree
+  color(0.45, 0.25, 0.05); rect(520, 220, 550, 330);
+  color(0.05, 0.45, 0.1);
+  circle(535, 370, 60); circle(495, 340, 45); circle(575, 340, 45);
+  // river
+  color(0.1, 0.4, 0.8);   rect(0, 0, 800, 150);
+  // boat
+  color(0.35, 0.18, 0.05);
+  poly([boatX,90, boatX+160,90, boatX+130,55, boatX+30,55]);
+  rect(boatX + 77, 90, boatX + 83, 170);
+  color(0.95, 0.95, 0.9);
+  tri(boatX + 83, 100, boatX + 83, 170, boatX + 140, 100);
+}
+
+setInterval(() => {
+  if (!paused) {
+    cloudX += 1;   if (cloudX > 1150) cloudX = -100;
+    boatX += 1.5;  if (boatX > 800) boatX = -160;
+  }
+  display();
+}, 16);
+
+document.getElementById('day').onclick = () => isDay = true;
+document.getElementById('night').onclick = () => isDay = false;
+document.getElementById('pause').onclick = e => { paused = !paused; e.target.blur(); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'd') isDay = true;
+  if (e.key === 'n') isDay = false;
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat) paused = !paused; }
+});
+</script>
+</body>
+</html>
